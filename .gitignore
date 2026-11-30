@@ -1,0 +1,9 @@
+# Datasets and generated artifacts
+data/raw/
+data/processed/
+outputs/checkpoints/
+
+# Python virtual environments and bytecode caches
+.venv/
+__pycache__/
+*.pyc

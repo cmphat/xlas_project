@@ -1,0 +1,69 @@
+# Cấu hình mặc định cho dự án XLAS - Đề tài 19: Nhận diện biển báo giao thông Việt Nam
+
+project:
+  name: "vietnamese-traffic-sign-recognition"
+  topic_id: 19
+  seed: 42
+
+paths:
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
+  samples_dir: "data/samples"
+  checkpoints_dir: "outputs/checkpoints"
+  figures_dir: "outputs/figures"
+  metrics_dir: "outputs/metrics"
+
+image:
+  width: 64
+  height: 64
+  channels: 3
+  color_space: "RGB"
+
+preprocessing:
+  normalize:
+    enabled: true
+    method: "rescale_0_1"
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+  clahe:
+    enabled: false
+    clip_limit: 2.0
+    tile_grid_size: [8, 8]
+  denoise:
+    enabled: false
+    method: "gaussian"
+    kernel_size: 3
+  augment:
+    enabled: true
+    rotation_deg: 10.0
+    brightness_delta: 0.15
+    # QUAN TRỌNG: KHÔNG dùng horizontal_flip cho biển báo có tính định hướng
+    # (ví dụ: cấm rẽ trái/phải, hướng đi bắt buộc).
+    horizontal_flip: false
+
+dataset_split:
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+  stratify: true
+
+training:
+  batch_size: 32
+  epochs: 20
+  learning_rate: 0.001
+  optimizer: "adam"
+  weight_decay: 0.0001
+  classical:
+    hog_orientations: 9
+    hog_pixels_per_cell: [8, 8]
+    hog_cells_per_block: [2, 2]
+    hsv_bins: [8, 8, 8]
+    svm_kernel: "rbf"
+    svm_c: 1.0
+  cnn:
+    backbone: "mobilenet_v2"
+    pretrained: true
+    freeze_backbone: false
+
+# TODO: Bổ sung danh sách / ánh xạ nhãn lớp biển báo Việt Nam sau khi chốt dataset.
+class_names: []
