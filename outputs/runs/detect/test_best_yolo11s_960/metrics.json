@@ -1,0 +1,18 @@
+{
+  "model": "outputs/checkpoints/best.pt",
+  "dataset": "dataset/prepared/data.yaml",
+  "split": "test",
+  "image_size": 960,
+  "images": 482,
+  "instances": 1511,
+  "precision": 0.8836800712376423,
+  "recall": 0.9004329070821541,
+  "map50": 0.9259332792719742,
+  "map50_95": 0.7227447693383076,
+  "speed_ms_per_image": {
+    "preprocess": 0.8,
+    "inference_cpu": 188.3,
+    "postprocess": 1.3
+  },
+  "runtime": "PyTorch 2.15.0 CPU, Intel Core i5-13420H"
+}
