@@ -1,15 +1,19 @@
-# Cấu hình mặc định cho dự án XLAS - Đề tài 19: Nhận diện biển báo giao thông Việt Nam
+# Cấu hình chuẩn hệ thống Giám sát & Nhận dạng Biển báo Giao thông Việt Nam (XLAS - Đề tài 19)
+# Tiêu chuẩn vận hành: Ưu tiên Chuẩn màu (Color Fidelity), Độ phân giải (Resolution),
+# Phân biệt Chất liệu Phản quang (Retroreflective Surface Discrimination) & Tốc độ Suy luận.
 
 project:
-  name: "vietnamese-traffic-sign-recognition"
+  name: "vietnamese-traffic-sign-surveillance"
   topic_id: 19
   seed: 42
+  standard: "QCVN 41:2019/BGTVT"
 
 paths:
-  raw_data_dir: "data/raw"
+  raw_data_dir: "data/archive/archive"
   processed_data_dir: "data/processed"
   samples_dir: "data/samples"
   checkpoints_dir: "outputs/checkpoints"
+  detection_runs_dir: "outputs/runs/detect"
   figures_dir: "outputs/figures"
   metrics_dir: "outputs/metrics"
 
@@ -18,34 +22,59 @@ image:
   height: 64
   channels: 3
   color_space: "RGB"
+  preserve_aspect_ratio: true
+  stream_resolutions:
+    sd: [640, 480]
+    hd: [1280, 720]
+    fhd: [1920, 1080]
 
 preprocessing:
+  color_constancy:
+    enabled: true
+    method: "shades_of_gray"
+    minkowski_norm: 6.0
+    saturation_protect: 0.96
+  clahe:
+    enabled: true
+    clip_limit: 2.2
+    tile_grid_size: [8, 8]
+  denoise:
+    enabled: true
+    method: "bilateral"
+    kernel_size: 5
+    sigma_color: 45.0
+    sigma_space: 45.0
+  sharpen:
+    enabled: true
+    amount: 0.35
+    threshold: 4
   normalize:
     enabled: true
     method: "rescale_0_1"
     mean: [0.485, 0.456, 0.406]
     std: [0.229, 0.224, 0.225]
-  clahe:
-    enabled: false
-    clip_limit: 2.0
-    tile_grid_size: [8, 8]
-  denoise:
-    enabled: false
-    method: "gaussian"
-    kernel_size: 3
   augment:
-    enabled: true
+    enabled: false
     rotation_deg: 10.0
     brightness_delta: 0.15
-    # QUAN TRỌNG: KHÔNG dùng horizontal_flip cho biển báo có tính định hướng
-    # (ví dụ: cấm rẽ trái/phải, hướng đi bắt buộc).
+    # TUYỆT ĐỐI KHÔNG bật horizontal_flip cho biển báo giao thông có tính định hướng
     horizontal_flip: false
 
 dataset_split:
-  train_ratio: 0.7
+  train_ratio: 0.70
   val_ratio: 0.15
   test_ratio: 0.15
   stratify: true
+  group_by_video_sequence: true
+  buffer_gap_frames: 1
+
+proposal:
+  min_side: 14
+  min_area_ratio: 0.00018
+  max_area_ratio: 0.35
+  nms_iou_threshold: 0.40
+  min_material_score: 0.32
+  max_candidates: 24
 
 training:
   batch_size: 32
@@ -57,13 +86,149 @@ training:
     hog_orientations: 9
     hog_pixels_per_cell: [8, 8]
     hog_cells_per_block: [2, 2]
-    hsv_bins: [8, 8, 8]
+    use_fine_center_hog: true
+    fine_hog_pixels_per_cell: [4, 4]
+    hsv_bins: [12, 8, 8]
+    use_spatial_rings: true
+    use_lab_chroma: true
     svm_kernel: "rbf"
-    svm_c: 1.0
+    svm_c: 8.0
+    svm_gamma: "scale"
   cnn:
     backbone: "mobilenet_v2"
     pretrained: true
     freeze_backbone: false
+  yolo:
+    model: "yolo11s.pt"
+    data_yaml: "dataset/prepared/data.yaml"
+    image_size: 960
+    batch_size: -1
+    epochs: 150
+    patience: 30
+    workers: 2
+    optimizer: "auto"
+    amp: true
+    deterministic: true
+    close_mosaic: 15
+    cos_lr: true
+    degrees: 5.0
+    translate: 0.08
+    scale: 0.35
+    shear: 2.0
+    perspective: 0.0005
+    hsv_h: 0.015
+    hsv_s: 0.50
+    hsv_v: 0.30
+    mosaic: 1.0
+    mixup: 0.10
+    fliplr: 0.0
+    flipud: 0.0
+    run_name: "local_yolo11s_960"
 
-# TODO: Bổ sung danh sách / ánh xạ nhãn lớp biển báo Việt Nam sau khi chốt dataset.
-class_names: []
+class_codes:
+  - "W.224"
+  - "W.205c"
+  - "P.102"
+  - "R.302a"
+  - "W.205a"
+  - "W.207"
+  - "W.201a"
+  - "P.123a"
+  - "I.434a"
+  - "R.303"
+  - "P.130"
+  - "I.409"
+  - "R.415a"
+  - "W.245a"
+  - "P.106a*Xe tải"
+  - "W.203c"
+  - "P.117*"
+  - "P.124a*"
+  - "P.107"
+  - "P.124d"
+  - "P.103a"
+  - "W.203b"
+  - "W.221b"
+  - "P.111"
+  - "P.129"
+  - "S.505a*Xe máy"
+  - "W.246a"
+  - "W.225"
+  - "S.505a*Xe tải và công"
+  - "P.104"
+  - "S.505a*Xe tải"
+  - "Camera"
+  - "P.123b"
+  - "W.202b"
+  - "B.8a"
+  - "P.137"
+  - "P.139"
+  - "W.205b"
+  - "P.127*50"
+  - "P.127*60"
+  - "P.127*80"
+  - "P.127*40"
+  - "R.301e"
+  - "W.239b*"
+  - "W.233"
+  - "I.407a"
+  - "P.131a"
+  - "P.124b1"
+  - "W.210"
+  - "P.124c"
+  - "W.201b"
+  - "W.246c"
+
+class_names:
+  - "Đường người đi bộ cắt ngang"
+  - "Đường giao nhau (ngã ba bên phải)"
+  - "Cấm đi ngược chiều"
+  - "Phải đi vòng sang bên phải"
+  - "Giao nhau với đường đồng cấp"
+  - "Giao nhau với đường không ưu tiên"
+  - "Chỗ ngoặt nguy hiểm vòng bên trái"
+  - "Cấm rẽ trái"
+  - "Bến xe buýt"
+  - "Nơi giao nhau chạy theo vòng xuyến"
+  - "Cấm dừng và đỗ xe"
+  - "Chỗ quay xe"
+  - "Biển gộp làn đường theo phương tiện"
+  - "Đi chậm"
+  - "Cấm xe tải"
+  - "Đường bị thu hẹp về phía phải"
+  - "Giới hạn chiều cao"
+  - "Cấm quay đầu"
+  - "Cấm ô tô khách và ô tô tải"
+  - "Cấm rẽ phải và quay đầu"
+  - "Cấm ô tô"
+  - "Đường bị thu hẹp về phía trái"
+  - "Gồ giảm tốc phía trước"
+  - "Cấm xe hai và ba bánh"
+  - "Kiểm tra"
+  - "Chỉ dành cho xe máy*"
+  - "Chướng ngoại vật phía trước"
+  - "Trẻ em"
+  - "Xe tải và xe công*"
+  - "Cấm mô tô và xe máy"
+  - "Chỉ dành cho xe tải*"
+  - "Đường có camera giám sát"
+  - "Cấm rẽ phải"
+  - "Nhiều chỗ ngoặt nguy hiểm liên tiếp, chỗ đầu tiên sang phải"
+  - "Cấm xe sơ-mi rơ-moóc"
+  - "Cấm rẽ trái và phải"
+  - "Cấm đi thẳng và rẽ phải"
+  - "Đường giao nhau (ngã ba bên trái)"
+  - "Giới hạn tốc độ (50km/h)"
+  - "Giới hạn tốc độ (60km/h)"
+  - "Giới hạn tốc độ (80km/h)"
+  - "Giới hạn tốc độ (40km/h)"
+  - "Các xe chỉ được rẽ trái"
+  - "Chiều cao tĩnh không thực tế"
+  - "Nguy hiểm khác"
+  - "Đường một chiều"
+  - "Cấm đỗ xe"
+  - "Cấm ô tô quay đầu xe (được rẽ trái)"
+  - "Giao nhau với đường sắt có rào chắn"
+  - "Cấm rẽ trái và quay đầu xe"
+  - "Chỗ ngoặt nguy hiểm vòng bên phải"
+  - "Chú ý chướng ngại vật – vòng tránh sang bên phải"

@@ -1,9 +1,40 @@
-# Datasets and generated artifacts
-data/raw/
-data/processed/
-outputs/checkpoints/
-
-# Python virtual environments and bytecode caches
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.pytest_tmp*/
+
+# Local datasets and source exports
+/data/
+/dataset/*
+!/dataset/data.yaml
+!/dataset/prepared/
+/dataset/prepared/*
+!/dataset/prepared/data.yaml
+!/dataset/prepared/splits/
+/dataset/prepared/splits/*
+!/dataset/prepared/splits/*.txt
+/*.zip
+/_archive/
+/VNTS_Algorithm_Experiments*/
+*.cache
+
+# Local weights and generated runs. Existing published results stay tracked.
+*.pt
+*.pth
+*.pkl
+*.joblib
+/outputs/*
+!/outputs/metrics/
+/outputs/metrics/*
+!/outputs/metrics/classical_evaluation_summary.json
+!/outputs/metrics/classical_ablation_comparison.csv
+!/outputs/metrics/split_70_15_15/
+/outputs/metrics/split_70_15_15/*
+!/outputs/metrics/split_70_15_15/*_files.txt
+/runs/
+
+# Local HTTPS and environment files
+*.pem
+*.key
+.env

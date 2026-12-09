@@ -1,0 +1,140 @@
+# Benchmark tái lập cho cùng dataset Vietnamese Traffic Signs (52 lớp).
+# Giai đoạn sàng lọc: chạy --seeds 42. Giai đoạn báo cáo: chạy đủ 3 seed bên dưới.
+benchmark:
+  data: dataset/prepared/data.yaml
+  model: yolo11s.pt
+  seeds: [42, 123, 2026]
+  output_dir: outputs/benchmarks/fair_vnts
+  cache_dir: dataset/benchmark_cache
+
+  # Các khóa này là bất biến giữa mọi thí nghiệm.
+  fixed:
+    epochs: 150
+    patience: 30
+    batch: -1
+    workers: 2
+    optimizer: auto
+    amp: true
+    deterministic: true
+    cos_lr: true
+    close_mosaic: 15
+    save_period: -1
+    plots: true
+    fliplr: 0.0
+    flipud: 0.0
+    degrees: 5.0
+    translate: 0.08
+    scale: 0.35
+    shear: 2.0
+    perspective: 0.0005
+    hsv_h: 0.015
+    hsv_s: 0.50
+    hsv_v: 0.30
+    mosaic: 1.0
+    mixup: 0.10
+
+  # Sàng lọc trên val. Chỉ đổi thành test sau khi đã chốt ứng viên.
+  # conf thấp để tính PR/AP, không phải ngưỡng demo.
+  evaluation:
+    split: val
+    conf: 0.001
+    iou: 0.70
+    max_det: 300
+    batch: 1
+    plots: true
+
+  preprocessing:
+    dark_threshold: 0.35
+    bright_threshold: 0.75
+    low_contrast_threshold: 0.18
+    dark_gamma: 0.65
+    bright_gamma: 1.35
+    fixed_clahe_clip_limit: 2.0
+    adaptive_clahe_clip_min: 1.5
+    adaptive_clahe_clip_max: 3.5
+    tile_grid_size: [8, 8]
+    # Thuật toán mới: quyết định liên tục bằng percentile, chỉ đổi kênh sáng LAB.
+    smooth_target_median: 0.52
+    smooth_dark_boundary: 0.38
+    smooth_bright_boundary: 0.68
+    smooth_gamma_min: 0.65
+    smooth_gamma_max: 1.45
+    smooth_contrast_floor: 0.32
+    smooth_clahe_clip_min: 1.2
+    smooth_clahe_clip_max: 2.6
+    smooth_max_blend: 0.70
+
+  # Augmentation chỉ áp dụng cho train; val/test giữ nguyên tuyệt đối.
+  train_augmentation:
+    object_crops:
+      max_box_area: 0.02
+      rare_class_max_instances: 40
+      max_crops_per_image: 2
+      context_scale: 6.0
+      min_crop_fraction: 0.32
+      max_crop_fraction: 0.80
+      jitter_fraction: 0.08
+      min_visibility: 0.60
+
+  # Chỉ thay đúng biến được khai báo trong mỗi experiment.
+  experiments:
+    - name: baseline_960
+      preprocessing: baseline
+      train: {imgsz: 960}
+
+    - name: fixed_clahe_960
+      preprocessing: fixed_clahe
+      train: {imgsz: 960}
+      enabled: false
+
+    - name: adaptive_gamma_960
+      preprocessing: adaptive_gamma
+      train: {imgsz: 960}
+      enabled: false
+
+    - name: adaptive_gamma_clahe_960
+      preprocessing: adaptive_gamma_clahe
+      train: {imgsz: 960}
+      enabled: false
+
+    - name: smooth_luminance_960
+      preprocessing: smooth_luminance
+      train: {imgsz: 960}
+
+    # Tăng kích thước biểu kiến của biển nhỏ/hiếm, chỉ từ ảnh train.
+    - name: object_crops_960
+      preprocessing: baseline
+      train_augmentation: object_crops
+      train: {imgsz: 960}
+
+    # Hai ứng viên cải thiện nên sàng lọc sau nhóm tiền xử lý.
+    - name: no_mixup_960
+      preprocessing: baseline
+      train: {imgsz: 960, mixup: 0.0}
+
+    # Đối chứng phụ: gần bằng số optimizer-step của baseline 150 epoch.
+    - name: object_crops_compute_matched_960
+      preprocessing: baseline
+      train_augmentation: object_crops
+      train: {imgsz: 960, epochs: 58, patience: 15}
+      enabled: false
+
+    # Chỉ bật sau khi smooth_luminance và no_mixup đều thắng riêng lẻ.
+    - name: smooth_luminance_no_mixup_960
+      preprocessing: smooth_luminance
+      train: {imgsz: 960, mixup: 0.0}
+      enabled: false
+
+    # Chỉ bật nếu smooth_luminance và object_crops đều thắng riêng lẻ.
+    - name: smooth_luminance_object_crops_960
+      preprocessing: smooth_luminance
+      train_augmentation: object_crops
+      train: {imgsz: 960}
+      enabled: false
+
+    # Ứng viên cuối: chỉ chạy sau khi no_mixup cũng thắng ablation riêng.
+    - name: final_candidate_960
+      preprocessing: smooth_luminance
+      train_augmentation: object_crops
+      train: {imgsz: 960, mixup: 0.0}
+      enabled: false

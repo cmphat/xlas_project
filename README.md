@@ -1,65 +1,59 @@
-# XLAS Final Project — Đề tài 19: Nhận diện Biển báo Giao thông Việt Nam
+# XLAS — Nhận diện biển báo giao thông Việt Nam
 
-## 1. Giới thiệu đề tài
-Đồ án cuối kỳ môn **Xử lý ảnh số (UTE)** — **Đề tài 19: Ứng dụng nhận dạng biển báo giao thông Việt Nam**.
-- **Nhiệm vụ chính**: Phân loại (Recognition / Classification) các biển báo đường bộ Việt Nam (dừng lại, cấm rẽ trái, giới hạn tốc độ, ...).
-- **Hướng tiếp cận dự kiến**: Xây dựng pipeline tiền xử lý ảnh kết hợp so sánh giữa mô hình xử lý ảnh cổ điển (`HOG + HSV Color Histogram + SVM`) và Deep Learning (`Custom CNN`, `Transfer Learning: MobileNetV2 / ResNet18`), kèm giao diện Web Demo bằng **Streamlit**.
+Đồ án Xử lý ảnh số, đề tài 19. YOLO11s phát hiện và phân lớp biển báo trên ảnh đường phố. Pipeline của Minh dùng vùng ứng viên màu và hình dạng, kết hợp HOG, HSV và SVM. Baseline SVM được đánh giá riêng trên ảnh crop từ nhãn chuẩn.
 
-## 2. Mục tiêu
-1. Chuẩn bị và thống kê dataset biển báo giao thông Việt Nam thực tế (`width x height`, định dạng, số lớp, tỉ lệ `train/val/test`, minh chứng hình ảnh). *(TODO)*
-2. Xây dựng và so sánh ít nhất 2 cấu hình tiền xử lý ảnh (`Resize + Normalize` cơ bản và `CLAHE + Denoise + Augmentation` an toàn cho biển báo định hướng). *(TODO)*
-3. Triển khai và đối chứng các mô hình:
-   - Baseline cổ điển: `HOG + HSV Histogram + SVM`. *(TODO)*
-   - Deep Learning: `Custom CNN` và `Transfer Learning (MobileNetV2 / ResNet18)`. *(TODO)*
-4. Đánh giá định lượng bằng `Accuracy`, `Precision`, `Recall`, `F1-score` (macro & weighted), `Confusion Matrix` và bảng so sánh mô hình / tiền xử lý. *(TODO)*
-5. Xây dựng ứng dụng Web Demo chạy được bằng **Streamlit** cho phép upload ảnh biển báo và hiển thị kết quả dự đoán. *(TODO)*
+## Cài đặt và chạy local
 
-## 3. Cấu trúc thư mục
-```text
-E:\XLAS\Final_Project\
-├── Document\                      # Tài liệu gốc môn học (GIỮ NGUYÊN, chỉ đọc)
-├── configs\
-│   └── config.yaml                # Cấu hình dữ liệu, tiền xử lý và siêu tham số mặc định
-├── src\
-│   ├── __init__.py
-│   ├── preprocessing\
-│   │   └── pipeline.py            # Khung tiền xử lý ảnh (resize, normalize, clahe, denoise, augment)
-│   ├── models\
-│   │   ├── classical.py           # Khung mô hình cổ điển (HOG + HSV + SVM)
-│   │   └── cnn.py                 # Khung Custom CNN và Transfer Learning (MobileNetV2/ResNet18)
-│   └── evaluation\
-│       └── metrics.py             # Khung tính chỉ số đánh giá và xuất bảng so sánh
-├── app\
-│   └── streamlit_app.py           # Khung giao diện Web Demo Streamlit (placeholder)
-├── .gitignore
-├── requirements.txt
-└── README.md
-```
-
-> **Ghi chú TODO về thư mục dữ liệu & đầu ra**: Các thư mục `data/raw/`, `data/processed/`, `outputs/checkpoints/` sẽ được tạo ở giai đoạn chuẩn bị dataset và huấn luyện (đã được khai báo trong `.gitignore`).
-
-## 4. Hướng dẫn cài đặt *(TODO — kiểm tra tương thích môi trường thực tế)*
-Môi trường mục tiêu: **Python 3.12.10** trên **Windows 11**.
+Mở PowerShell tại thư mục chứa README này.
 
 ```powershell
-# 1. Tạo và kích hoạt môi trường ảo (TODO: thực hiện ở bước thiết lập môi trường)
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 2. Cài đặt thư viện lõi (TODO: khóa phiên bản sau khi kiểm tra CPU/GPU)
-pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
 ```
 
-## 5. Hướng dẫn chạy demo *(TODO — chưa có mô hình thật)*
+Streamlit có tải ảnh và xem các bước tiền xử lý. Để chạy FastAPI cho upload và camera, dùng:
+
 ```powershell
-streamlit run app/streamlit_app.py
+.\.venv\Scripts\python.exe -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
-> Hiện tại `app/streamlit_app.py` chỉ là khung placeholder và sẽ `raise NotImplementedError` cho đến khi triển khai giao diện và tích hợp mô hình huấn luyện xong.
 
-## 6. Danh sách công việc còn lại (TODO)
-- [ ] Kiểm tra thư viện đã cài và phần cứng CPU/GPU trên máy.
-- [ ] Đọc tiêu chí chấm điểm từ `Document\Phieu_diem_Xu_ly_anh_cuoi_ky.xlsx`.
-- [ ] Xác minh URL gốc và tải bộ dữ liệu `Vietnamese Traffic Sign Dataset`, cập nhật `class_names` trong `configs/config.yaml`.
-- [ ] Cài đặt logic thật cho `src/preprocessing/pipeline.py`, `src/models/classical.py`, `src/models/cnn.py`, `src/evaluation/metrics.py`.
-- [ ] Bổ sung pipeline huấn luyện, đánh giá, xuất biểu đồ/ảnh minh họa cho báo cáo (>= 40 trang chuẩn IEEE).
-- [ ] Hoàn thiện giao diện demo thực tế trong `app/streamlit_app.py`.
+Mở `http://127.0.0.1:8000/` để dùng demo truyền thống và `http://127.0.0.1:8000/docs` để thử `POST /predict/yolo` với `outputs/checkpoints/best.pt`. Để dùng camera điện thoại, chạy Uvicorn trên mạng LAN bằng `--host 0.0.0.0` và cấu hình HTTPS với chứng chỉ được điện thoại tin cậy. Điện thoại và PC cần cùng mạng. Upload ảnh vẫn dùng được để kiểm tra qua LAN.
+
+## Dataset
+
+| Dữ liệu | Vị trí |
+|---|---|
+| Ảnh và nhãn VNTS gốc dùng cho SVM | `data/archive/archive/` |
+| VNTS 52 lớp, split YOLO đã kiểm tra | `dataset/prepared/data.yaml` |
+| VR‑TSD v1, 55 lớp | `dataset/vr_tsd_official/datasets/VR-TSD.v1i.yolov8/data.yaml` |
+| Nhãn COCO khớp bộ YOLO VR‑TSD | `coco_annotations/` nằm cùng cấu hình VR‑TSD |
+
+Ảnh và nhãn được giữ cục bộ. Tải [VNTS từ Kaggle](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) và giải nén `images`, `labels` cùng các file lớp vào `data/archive/archive/`. Để giữ đúng split đã theo dõi trong Git, chạy `python sanitize_vnts.py`. Khi cần tạo split mới, chạy `python prepare_vnts.py` rồi `python sanitize_vnts.py --split-dir dataset/splits`. [VR‑TSD v1](https://universe.roboflow.com/vietnam-traffic-sign-recognition-benchmark/vr-tsd/dataset/1) có cấu hình và bộ lớp riêng.
+
+## Kiểm tra và benchmark
+
+```powershell
+python -m pytest -q --basetemp=.pytest_tmp
+python audit_dataset.py
+python train_yolo.py --check-only
+python benchmark_yolo.py --experiments baseline_960 no_mixup_960 smooth_luminance_960 object_crops_960 --seeds 42 --dry-run
+```
+
+Trước khi huấn luyện trên GPU, chạy `python verify_environment.py`. Chạy thử một epoch bằng `python benchmark_yolo.py --device 0 --experiments baseline_960 --seeds 42 --smoke-test`. Chọn cấu hình trên validation và chấm test sau khi đã khóa cấu hình. Chạy `python experiment_report.py` khi có kết quả benchmark. Các lệnh trong mục này cần chạy bằng Python của môi trường vừa cài.
+
+## Tự bấm Train và kiểm chứng kết quả
+
+Mở Streamlit bằng lệnh ở trên, chọn **Huấn luyện & kết quả**, rồi bấm **Bắt đầu TRAIN SVM + đánh giá**. Ứng dụng không tự train khi mở trang. Xem [hướng dẫn chi tiết](guides/TRAIN_MINH.md).
+
+Màn hình hiển thị PID thật, CPU/RAM từ hệ điều hành, CPU tích lũy, log từng bước và exit code. SVM không có epoch/loss như CNN; trong bước fit không hiển thị phần trăm ước lượng. Kết quả mới nằm riêng tại `outputs/training/<run-id>/`, gồm checkpoint, cấu hình, SHA256 đầu vào, dự đoán, chỉ số crop và chỉ số toàn cảnh. Không tự ghi đè checkpoint cũ.
+
+## Tài liệu kết quả có sẵn (chưa tái lập bằng quy trình mới)
+
+Các số dưới đây được đọc từ artifact đã có; không phải kết quả vừa train trên máy bạn. Báo cáo SVM cũ chưa liên kết SHA256 checkpoint, và chỉ đánh giá crop có sẵn nhãn. Không dùng nó để khẳng định demo toàn cảnh nhận diện tốt. UI mới chỉ hiển thị báo cáo nhận diện khi mã SHA256 khớp checkpoint đang chọn.
+
+- [YOLO11s, kết quả test VNTS](outputs/runs/detect/test_best_yolo11s_960/metrics.json). mAP50 **92,59%**, mAP50–95 **72,27%** trên 482 ảnh.
+- [Ma trận nhầm lẫn YOLO](outputs/runs/detect/test_best_yolo11s_960/confusion_matrix_normalized.png) và [ảnh dự đoán](outputs/runs/detect/test_best_yolo11s_960/val_batch0_pred.jpg).
+- [Baseline SVM](outputs/metrics/classical_evaluation_summary.json). Accuracy **95,39%**, Macro-F1 **92,97%** trên 1.324 crop test. Với bản tải từ Git, chạy `python scripts/train_classical.py` sau khi giải nén VNTS để tạo checkpoint SVM.
+
+Kết quả benchmark VR‑TSD sẽ được ghi riêng khi thực nghiệm hoàn tất. Xem [phân công của Minh](guides/03_NHIEM_VU_MINH.md) và [hướng dẫn nghiệm thu](guides/04_CHECKLIST_NGHIEM_THU_VAN_DAP.md).

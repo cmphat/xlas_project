@@ -1,0 +1,164 @@
+{
+  "validation_metrics": {
+    "accuracy": 0.9451219512195121,
+    "precision_macro": 0.9526878641936827,
+    "precision_weighted": 0.9466944540163518,
+    "recall_macro": 0.8838387147223868,
+    "recall_weighted": 0.9451219512195121,
+    "f1_macro": 0.903328339062516,
+    "f1_weighted": 0.9404332518972677,
+    "top_3_accuracy": 0.9740853658536586,
+    "top_5_accuracy": 0.9809451219512195,
+    "num_samples": 1312,
+    "total_ms": 4922.4,
+    "ms_per_crop": 3.752,
+    "throughput_crops_per_sec": 266.5
+  },
+  "test_metrics": {
+    "accuracy": 0.9539274924471299,
+    "precision_macro": 0.9759614374732752,
+    "precision_weighted": 0.9581161966856792,
+    "recall_macro": 0.9097801733748555,
+    "recall_weighted": 0.9539274924471299,
+    "f1_macro": 0.9297141368653822,
+    "f1_weighted": 0.9512546952285904,
+    "top_3_accuracy": 0.9879154078549849,
+    "top_5_accuracy": 0.9947129909365559,
+    "num_samples": 1324,
+    "total_ms": 4187.22,
+    "ms_per_crop": 3.163,
+    "throughput_crops_per_sec": 316.2
+  },
+  "naive_baseline_test_metrics": {
+    "accuracy": 0.9003021148036254,
+    "precision_macro": 0.9156877954056039,
+    "precision_weighted": 0.9069537995604117,
+    "recall_macro": 0.8586360394741882,
+    "recall_weighted": 0.9003021148036254,
+    "f1_macro": 0.8736209502040632,
+    "f1_weighted": 0.8947939652982722,
+    "top_3_accuracy": 0.9614803625377644,
+    "top_5_accuracy": 0.9788519637462235,
+    "num_samples": 1324,
+    "total_ms": 3731.7,
+    "ms_per_crop": 2.819,
+    "throughput_crops_per_sec": 354.7
+  },
+  "improvement_over_naive": {
+    "accuracy_gain_pct": 5.36,
+    "f1_macro_gain_pct": 5.61,
+    "f1_weighted_gain_pct": 5.65
+  },
+  "top_confused_pairs": [
+    {
+      "true_id": 32,
+      "true_code": "P.123b",
+      "true_name": "Cấm rẽ phải",
+      "pred_id": 23,
+      "pred_code": "P.111",
+      "pred_name": "Cấm xe hai và ba bánh",
+      "count": 13,
+      "true_class_support": 28,
+      "confusion_rate": 0.4643
+    },
+    {
+      "true_id": 5,
+      "true_code": "W.207",
+      "true_name": "Giao nhau với đường không ưu tiên",
+      "pred_id": 0,
+      "pred_code": "W.224",
+      "pred_name": "Đường người đi bộ cắt ngang",
+      "count": 6,
+      "true_class_support": 34,
+      "confusion_rate": 0.1765
+    },
+    {
+      "true_id": 46,
+      "true_code": "P.131a",
+      "true_name": "Cấm đỗ xe",
+      "pred_id": 10,
+      "pred_code": "P.130",
+      "pred_name": "Cấm dừng và đỗ xe",
+      "count": 6,
+      "true_class_support": 64,
+      "confusion_rate": 0.0938
+    },
+    {
+      "true_id": 10,
+      "true_code": "P.130",
+      "true_name": "Cấm dừng và đỗ xe",
+      "pred_id": 46,
+      "pred_code": "P.131a",
+      "pred_name": "Cấm đỗ xe",
+      "count": 4,
+      "true_class_support": 159,
+      "confusion_rate": 0.0252
+    },
+    {
+      "true_id": 37,
+      "true_code": "W.205b",
+      "true_name": "Đường giao nhau (ngã ba bên trái)",
+      "pred_id": 13,
+      "pred_code": "W.245a",
+      "pred_name": "Đi chậm",
+      "count": 3,
+      "true_class_support": 4,
+      "confusion_rate": 0.75
+    },
+    {
+      "true_id": 40,
+      "true_code": "P.127*80",
+      "true_name": "Giới hạn tốc độ (80km/h)",
+      "pred_id": 39,
+      "pred_code": "P.127*60",
+      "pred_name": "Giới hạn tốc độ (60km/h)",
+      "count": 3,
+      "true_class_support": 38,
+      "confusion_rate": 0.0789
+    },
+    {
+      "true_id": 15,
+      "true_code": "W.203c",
+      "true_name": "Đường bị thu hẹp về phía phải",
+      "pred_id": 0,
+      "pred_code": "W.224",
+      "pred_name": "Đường người đi bộ cắt ngang",
+      "count": 2,
+      "true_class_support": 8,
+      "confusion_rate": 0.25
+    },
+    {
+      "true_id": 48,
+      "true_code": "W.210",
+      "true_name": "Giao nhau với đường sắt có rào chắn",
+      "pred_id": 13,
+      "pred_code": "W.245a",
+      "pred_name": "Đi chậm",
+      "count": 2,
+      "true_class_support": 8,
+      "confusion_rate": 0.25
+    },
+    {
+      "true_id": 30,
+      "true_code": "S.505a*Xe tải",
+      "true_name": "Chỉ dành cho xe tải*",
+      "pred_id": 2,
+      "pred_code": "P.102",
+      "pred_name": "Cấm đi ngược chiều",
+      "count": 2,
+      "true_class_support": 23,
+      "confusion_rate": 0.087
+    },
+    {
+      "true_id": 3,
+      "true_code": "R.302a",
+      "true_name": "Phải đi vòng sang bên phải",
+      "pred_id": 12,
+      "pred_code": "R.415a",
+      "pred_name": "Biển gộp làn đường theo phương tiện",
+      "count": 2,
+      "true_class_support": 63,
+      "confusion_rate": 0.0317
+    }
+  ]
+}
