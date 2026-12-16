@@ -181,6 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             manifest = {
                 "experiment": experiment,
                 "seed": seed,
+                "model": str(experiment.get("model", config["model"])),
                 "dataset_fingerprint": environment["dataset_fingerprint"],
                 "train_augmentation": train_augmentation,
                 "train": train_args,
@@ -188,7 +189,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not complete_path.is_file() or args.force:
                 _json_dump(manifest, manifest_path)
                 print(f"TRAIN FRESH {name}, seed={seed}")
-                model = YOLO(str(config["model"]))
+                model = YOLO(str(experiment.get("model", config["model"])))
                 training_started = perf_counter()
                 model.train(**train_args)
                 session_seconds = perf_counter() - training_started
@@ -226,6 +227,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             results = YOLO(str(best)).val(**eval_args)
             metrics = {
                 "experiment": name,
+                "model": str(experiment.get("model", config["model"])),
+                "baseline_experiment": str(
+                    experiment.get("baseline_experiment", "baseline_960")
+                ),
                 "preprocessing": variant,
                 "train_augmentation": train_augmentation,
                 "seed": seed,

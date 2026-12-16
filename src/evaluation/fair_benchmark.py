@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -16,6 +17,8 @@ import yaml
 from src.models.yolo import load_yaml, validate_dataset_yaml
 from src.data.train_augmentation import (
     class_counts,
+    csb_zoom_crops,
+    effective_number_weights,
     object_centric_crops,
     read_yolo_boxes,
     serialize_yolo_boxes,
@@ -31,7 +34,7 @@ PREPROCESSING_VARIANTS = {
     "smooth_luminance",
 }
 METRIC_KEYS = ("precision", "recall", "map50", "map50_95")
-TRAIN_AUGMENTATIONS = {"none", "object_crops"}
+TRAIN_AUGMENTATIONS = {"none", "object_crops", "csb_zoom"}
 
 
 def resolve_path(path: str | Path, root: Path) -> Path:
@@ -265,7 +268,7 @@ def prepare_train_augmentation_dataset(
     if output_yaml.is_file() and manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if (
-            manifest.get("format_version") == 2
+            manifest.get("format_version") == 3
             and manifest.get("source_fingerprint") == fingerprint
             and manifest.get("config") == config
         ):
@@ -284,18 +287,43 @@ def prepare_train_augmentation_dataset(
         directory.mkdir(parents=True, exist_ok=True)
 
     augmented_images: list[Path] = []
+    selected_by_class: Counter[int] = Counter()
+    csb_records: list[dict[str, float | int]] = []
     for image_path, label_path in zip(train_images, label_paths, strict=True):
         image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
         if image is None:
             raise ValueError(f"Không đọc được ảnh train: {image_path}")
         boxes = read_yolo_boxes(label_path)
-        crops = object_centric_crops(
-            image,
-            boxes,
-            counts,
-            image_token=image_path.name,
-            **config,
-        )
+        if policy == "csb_zoom":
+            samples = csb_zoom_crops(
+                image,
+                boxes,
+                counts,
+                image_token=image_path.name,
+                **config,
+            )
+            crops = [(sample.image, sample.boxes) for sample in samples]
+            for sample in samples:
+                selected_by_class[sample.target_class] += 1
+                csb_records.append(
+                    {
+                        "target_class": sample.target_class,
+                        "source_area": sample.source_area,
+                        "priority": sample.priority,
+                        "size_score": sample.size_score,
+                        "rarity_score": sample.rarity_score,
+                        "selection_probability": sample.selection_probability,
+                        "target_occupancy": sample.target_occupancy,
+                    }
+                )
+        else:
+            crops = object_centric_crops(
+                image,
+                boxes,
+                counts,
+                image_token=image_path.name,
+                **config,
+            )
         for crop_index, (crop, crop_boxes) in enumerate(crops):
             name = f"crop_{image_path.stem}_{crop_index:02d}"
             output_image = images_dir / f"{name}.png"
@@ -339,7 +367,7 @@ def prepare_train_augmentation_dataset(
     manifest_path.write_text(
         json.dumps(
             {
-                "format_version": 2,
+                "format_version": 3,
                 "policy": policy,
                 "source_yaml": str(source_yaml),
                 "source_fingerprint": fingerprint,
@@ -348,6 +376,39 @@ def prepare_train_augmentation_dataset(
                 "augmented_train_images": len(augmented_images),
                 "val_images": len(split_images.get("val", [])),
                 "test_images": len(split_images.get("test", [])),
+                "class_instance_counts": dict(sorted(counts.items())),
+                "effective_class_weights": (
+                    dict(
+                        sorted(
+                            effective_number_weights(
+                                counts, float(config.get("beta", 0.999))
+                            ).items()
+                        )
+                    )
+                    if policy == "csb_zoom"
+                    else None
+                ),
+                "selected_crops_by_class": dict(sorted(selected_by_class.items())),
+                "csb_zoom_statistics": (
+                    {
+                        key: {
+                            "min": min(float(row[key]) for row in csb_records),
+                            "mean": sum(float(row[key]) for row in csb_records)
+                            / len(csb_records),
+                            "max": max(float(row[key]) for row in csb_records),
+                        }
+                        for key in (
+                            "source_area",
+                            "priority",
+                            "size_score",
+                            "rarity_score",
+                            "selection_probability",
+                            "target_occupancy",
+                        )
+                    }
+                    if csb_records
+                    else None
+                ),
             },
             ensure_ascii=False,
             indent=2,
@@ -360,11 +421,23 @@ def prepare_train_augmentation_dataset(
 def extract_ultralytics_metrics(results: Any) -> dict[str, Any]:
     box = results.box
     speed = getattr(results, "speed", {}) or {}
+    names = getattr(results, "names", {}) or {}
+    raw_per_class = getattr(box, "maps", None)
+    per_class_values = [] if raw_per_class is None else list(raw_per_class)
+    per_class = {
+        str(names.get(index, index) if isinstance(names, dict) else names[index]): float(value)
+        for index, value in enumerate(per_class_values)
+    }
     return {
         "precision": float(box.mp),
         "recall": float(box.mr),
         "map50": float(box.map50),
         "map50_95": float(box.map),
+        "map75": float(getattr(box, "map75", 0.0)),
+        "macro_per_class_map50_95": (
+            sum(per_class.values()) / len(per_class) if per_class else 0.0
+        ),
+        "per_class_map50_95": per_class,
         "speed_ms_per_image": {str(key): float(value) for key, value in speed.items()},
     }
 
@@ -374,9 +447,6 @@ def summarize_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     groups: dict[str, list[dict[str, Any]]] = {}
     for record in records:
         groups.setdefault(record["experiment"], []).append(record)
-    baseline_by_seed = {
-        int(row["seed"]): row for row in groups.get("baseline_960", [])
-    }
     summary: list[dict[str, Any]] = []
     for name, rows in sorted(groups.items()):
         item: dict[str, Any] = {"experiment": name, "runs": len(rows)}
@@ -384,12 +454,17 @@ def summarize_results(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             values = [float(row[key]) for row in rows]
             item[f"{key}_mean"] = mean(values)
             item[f"{key}_std"] = stdev(values) if len(values) > 1 else 0.0
+        baseline_name = str(rows[0].get("baseline_experiment", "baseline_960"))
+        baseline_by_seed = {
+            int(row["seed"]): row for row in groups.get(baseline_name, [])
+        }
         deltas = [
             float(row["map50_95"])
             - float(baseline_by_seed[int(row["seed"])]["map50_95"])
             for row in rows
-            if name != "baseline_960" and int(row["seed"]) in baseline_by_seed
+            if name != baseline_name and int(row["seed"]) in baseline_by_seed
         ]
+        item["baseline_experiment"] = baseline_name
         item["map50_95_delta_vs_baseline"] = mean(deltas) if deltas else 0.0
         times = [
             float(row["training_seconds"])

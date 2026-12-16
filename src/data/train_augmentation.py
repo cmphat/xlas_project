@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
+import math
 from pathlib import Path
 from typing import Iterable
 
@@ -23,6 +24,21 @@ class YoloBox:
     @property
     def area(self) -> float:
         return self.width * self.height
+
+
+@dataclass(frozen=True)
+class CsbZoomSample:
+    """One CSB-Zoom crop and the evidence needed for the manifest."""
+
+    image: np.ndarray
+    boxes: list[YoloBox]
+    target_class: int
+    source_area: float
+    priority: float
+    size_score: float
+    rarity_score: float
+    selection_probability: float
+    target_occupancy: float
 
 
 def read_yolo_boxes(path: str | Path) -> list[YoloBox]:
@@ -44,6 +60,212 @@ def class_counts(label_paths: Iterable[Path]) -> Counter[int]:
     for label in label_paths:
         counts.update(box.class_id for box in read_yolo_boxes(label))
     return counts
+
+
+def effective_number_weights(
+    counts: Counter[int], beta: float = 0.999
+) -> dict[int, float]:
+    """Return inverse effective-number class weights normalized to mean one."""
+    if not 0.0 <= beta < 1.0:
+        raise ValueError("beta phải nằm trong [0, 1).")
+    if not counts:
+        return {}
+    raw: dict[int, float] = {}
+    for class_id, count in counts.items():
+        if count <= 0:
+            raise ValueError("Số instance mỗi lớp phải lớn hơn 0.")
+        raw[class_id] = (1.0 - beta) / (1.0 - beta**count) if beta else 1.0
+    average = sum(raw.values()) / len(raw)
+    return {class_id: value / average for class_id, value in raw.items()}
+
+
+def csb_zoom_priority(
+    box: YoloBox,
+    counts: Counter[int],
+    *,
+    beta: float = 0.999,
+    small_area_threshold: float = 0.004,
+    minimum_area: float = 1e-6,
+    size_weight: float = 0.60,
+) -> tuple[float, float, float]:
+    """Compute combined priority, normalized size score and rarity score."""
+    if not 0.0 <= size_weight <= 1.0:
+        raise ValueError("size_weight phải nằm trong [0, 1].")
+    if not 0.0 < minimum_area < small_area_threshold < 1.0:
+        raise ValueError("Cần 0 < minimum_area < small_area_threshold < 1.")
+    weights = effective_number_weights(counts, beta)
+    if box.class_id not in weights:
+        raise ValueError(f"Không có thống kê cho class {box.class_id}.")
+    values = list(weights.values())
+    spread = max(values) - min(values)
+    rarity = (weights[box.class_id] - min(values)) / spread if spread > 1e-12 else 0.0
+    clipped_area = max(minimum_area, box.area)
+    size = float(
+        np.clip(
+            math.log(small_area_threshold / clipped_area)
+            / math.log(small_area_threshold / minimum_area),
+            0.0,
+            1.0,
+        )
+    )
+    priority = size_weight * size + (1.0 - size_weight) * rarity
+    return priority, size, rarity
+
+
+def _uniform_from_token(token: str, offset: int = 0) -> float:
+    digest = sha256(token.encode("utf-8")).digest()
+    start = offset % (len(digest) - 7)
+    integer = int.from_bytes(digest[start : start + 8], "big")
+    return (integer + 0.5) / (2**64)
+
+
+def _weighted_candidate_order(
+    candidates: list[tuple[int, YoloBox, float, float, float]],
+    *,
+    token: str,
+    temperature: float,
+) -> list[tuple[int, YoloBox, float, float, float]]:
+    """Deterministic Gumbel-top-k draw from softmax(priority / temperature)."""
+    if temperature <= 0:
+        raise ValueError("temperature phải lớn hơn 0.")
+    ranked = []
+    for index, box, priority, size, rarity in candidates:
+        uniform = float(
+            np.clip(_uniform_from_token(f"{token}:{index}:gumbel"), 1e-12, 1 - 1e-12)
+        )
+        gumbel = -math.log(-math.log(uniform))
+        ranked.append(
+            (priority / temperature + gumbel, index, box, priority, size, rarity)
+        )
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    return [
+        (index, box, priority, size, rarity)
+        for _, index, box, priority, size, rarity in ranked
+    ]
+
+
+def _occupancy_crop_window(
+    box: YoloBox,
+    image_width: int,
+    image_height: int,
+    *,
+    target_occupancy: float,
+    min_crop_fraction: float,
+    max_crop_fraction: float,
+    jitter_fraction: float,
+    token: str,
+) -> tuple[int, int, int, int]:
+    if not 0 < target_occupancy < 1:
+        raise ValueError("target_occupancy phải nằm trong (0, 1).")
+    box_width = box.width * image_width
+    box_height = box.height * image_height
+    box_area = max(1.0, box_width * box_height)
+    side = math.sqrt(box_area / target_occupancy)
+    side = max(side, max(box_width, box_height) * 1.25)
+    shortest = min(image_width, image_height)
+    side = float(np.clip(side, shortest * min_crop_fraction, shortest * max_crop_fraction))
+    side = max(32.0, min(side, float(shortest)))
+    jitter_x = (_uniform_from_token(token, 3) * 2.0 - 1.0) * side * jitter_fraction
+    jitter_y = (_uniform_from_token(token, 11) * 2.0 - 1.0) * side * jitter_fraction
+    center_x = box.xc * image_width + jitter_x
+    center_y = box.yc * image_height + jitter_y
+    side_int = int(round(side))
+    x1 = min(max(0, int(round(center_x - side / 2))), max(0, image_width - side_int))
+    y1 = min(max(0, int(round(center_y - side / 2))), max(0, image_height - side_int))
+    return x1, y1, min(image_width, x1 + side_int), min(image_height, y1 + side_int)
+
+
+def csb_zoom_crops(
+    image: np.ndarray,
+    boxes: list[YoloBox],
+    counts: Counter[int],
+    *,
+    image_token: str,
+    beta: float = 0.999,
+    small_area_threshold: float = 0.004,
+    minimum_area: float = 1e-6,
+    size_weight: float = 0.60,
+    temperature: float = 0.50,
+    max_crops_per_image: int = 1,
+    min_selection_probability: float = 0.10,
+    max_selection_probability: float = 0.90,
+    target_occupancy_min: float = 0.01,
+    target_occupancy_max: float = 0.04,
+    min_crop_fraction: float = 0.20,
+    max_crop_fraction: float = 0.75,
+    jitter_fraction: float = 0.08,
+    min_visibility: float = 0.70,
+) -> list[CsbZoomSample]:
+    """Generate deterministic class/scale-balanced context zoom crops.
+
+    Selection follows a softmax distribution using deterministic Gumbel-top-k.
+    Crop area is derived from a log-uniform target object occupancy.
+    """
+    if image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError("image phải là BGR HxWx3.")
+    if max_crops_per_image < 0:
+        raise ValueError("max_crops_per_image không được âm.")
+    if max_crops_per_image == 0:
+        return []
+    if not 0 <= min_selection_probability <= max_selection_probability <= 1:
+        raise ValueError("Khoảng selection probability không hợp lệ.")
+    if not 0 < target_occupancy_min <= target_occupancy_max < 1:
+        raise ValueError("Khoảng target occupancy không hợp lệ.")
+    candidates: list[tuple[int, YoloBox, float, float, float]] = []
+    for index, box in enumerate(boxes):
+        priority, size, rarity = csb_zoom_priority(
+            box,
+            counts,
+            beta=beta,
+            small_area_threshold=small_area_threshold,
+            minimum_area=minimum_area,
+            size_weight=size_weight,
+        )
+        if priority > 0:
+            candidates.append((index, box, priority, size, rarity))
+    ordered = _weighted_candidate_order(candidates, token=image_token, temperature=temperature)
+    height, width = image.shape[:2]
+    samples: list[CsbZoomSample] = []
+    for index, target, priority, size, rarity in ordered:
+        selection_probability = min_selection_probability + (
+            max_selection_probability - min_selection_probability
+        ) * priority
+        accepted = _uniform_from_token(f"{image_token}:{index}:accept")
+        if accepted > selection_probability:
+            continue
+        uniform = _uniform_from_token(f"{image_token}:{index}:occupancy")
+        log_min, log_max = math.log(target_occupancy_min), math.log(target_occupancy_max)
+        target_occupancy = math.exp(log_min + uniform * (log_max - log_min))
+        window = _occupancy_crop_window(
+            target,
+            width,
+            height,
+            target_occupancy=target_occupancy,
+            min_crop_fraction=min_crop_fraction,
+            max_crop_fraction=max_crop_fraction,
+            jitter_fraction=jitter_fraction,
+            token=f"{image_token}:{index}:window",
+        )
+        transformed = _boxes_in_crop(boxes, window, width, height, min_visibility)
+        if not transformed:
+            continue
+        x1, y1, x2, y2 = window
+        samples.append(
+            CsbZoomSample(
+                image=image[y1:y2, x1:x2].copy(),
+                boxes=transformed,
+                target_class=target.class_id,
+                source_area=target.area,
+                priority=priority,
+                size_score=size,
+                rarity_score=rarity,
+                selection_probability=selection_probability,
+                target_occupancy=target_occupancy,
+            )
+        )
+        if len(samples) >= max_crops_per_image:
+            break
+    return samples
 
 
 def _crop_window(

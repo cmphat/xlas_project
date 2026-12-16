@@ -49,6 +49,10 @@ Pipeline mới train sạch từ `yolo11s.pt`, không cần checkpoint `best.pt`
 sau khi khóa ứng viên, robustness toàn split và benchmark FPS/P95. Chạy theo đúng
 thứ tự trong [hướng dẫn phần P trên GPU](guides/P_COMPLETE_GPU.md).
 
+Thí nghiệm cải tiến model-agnostic **CSB-Zoom** so sánh paired YOLO11n/YOLO11s
+được chạy bằng `run_csb_zoom.py`. Công thức, bước kiểm tra crop và toàn bộ lệnh
+nằm trong [hướng dẫn CSB-Zoom](guides/CSB_ZOOM_RUN.md).
+
 ## Tự bấm Train và kiểm chứng kết quả
 
 Mở Streamlit bằng lệnh ở trên, chọn **Huấn luyện & kết quả**, rồi bấm **Bắt đầu TRAIN SVM + đánh giá**. Ứng dụng không tự train khi mở trang. Xem [hướng dẫn chi tiết](guides/TRAIN_MINH.md).
