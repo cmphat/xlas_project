@@ -35,6 +35,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--experiments", nargs="*", help="Tên experiment cần chạy.")
     parser.add_argument("--seeds", nargs="*", type=int, help="Ghi đè seed trong YAML.")
     parser.add_argument("--device", help="Ví dụ 0, cpu.")
+    parser.add_argument("--data", help="Ghi đè đường dẫn data.yaml.")
+    parser.add_argument("--output-dir", help="Ghi đè thư mục lưu kết quả.")
+    parser.add_argument("--cache-dir", help="Ghi đè cache dataset.")
     parser.add_argument("--eval-split", choices=("val", "test"), help="Ghi đè split đánh giá.")
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--summarize-only", action="store_true")
@@ -67,8 +70,8 @@ def _summarize(output_dir: Path, split: str) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    config = load_benchmark_config(args.config, PROJECT_ROOT)
-    output_dir = resolve_path(config["output_dir"], PROJECT_ROOT)
+    config = load_benchmark_config(args.config, PROJECT_ROOT, data_override=args.data)
+    output_dir = resolve_path(args.output_dir or config["output_dir"], PROJECT_ROOT)
     if args.smoke_test:
         output_dir = output_dir / "_smoke"
     eval_split = args.eval_split or str(config["evaluation"].get("split", "val"))
@@ -76,8 +79,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         _summarize(output_dir, eval_split)
         return 0
 
-    source_data = resolve_path(config["data"], PROJECT_ROOT)
-    cache_dir = resolve_path(config["cache_dir"], PROJECT_ROOT)
+    source_data = resolve_path(args.data or config["data"], PROJECT_ROOT)
+    cache_dir = resolve_path(args.cache_dir or config["cache_dir"], PROJECT_ROOT)
     experiments = enabled_experiments(config, args.experiments)
     seeds = args.seeds if args.seeds else [int(seed) for seed in config["seeds"]]
     plan = [
@@ -174,6 +177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 train_args["device"] = args.device
             best = run_root / "train" / "weights" / "best.pt"
             manifest_path = run_root / "manifest.json"
+            complete_path = run_root / "training_complete.json"
             manifest = {
                 "experiment": experiment,
                 "seed": seed,
@@ -181,16 +185,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "train_augmentation": train_augmentation,
                 "train": train_args,
             }
-            if not best.is_file() or args.force:
+            if not complete_path.is_file() or args.force:
                 _json_dump(manifest, manifest_path)
-                print(f"TRAIN {name}, seed={seed}")
+                print(f"TRAIN FRESH {name}, seed={seed}")
                 model = YOLO(str(config["model"]))
                 training_started = perf_counter()
                 model.train(**train_args)
-                manifest["training_seconds"] = perf_counter() - training_started
+                session_seconds = perf_counter() - training_started
+                manifest["training_seconds"] = session_seconds
+                manifest["training_source"] = "fresh_from_pretrained_model"
                 _json_dump(manifest, manifest_path)
+                if not best.is_file():
+                    raise FileNotFoundError(f"Train đã kết thúc nhưng thiếu checkpoint: {best}")
+                _json_dump(
+                    {"status": "complete", "source": "trained", "checkpoint": str(best)},
+                    complete_path,
+                )
             else:
-                print(f"Dùng checkpoint đã có: {best}")
+                print(f"Dùng run đã hoàn tất: {best}")
                 if manifest_path.is_file():
                     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             if not best.is_file():

@@ -39,7 +39,11 @@ def resolve_path(path: str | Path, root: Path) -> Path:
     return (value if value.is_absolute() else root / value).resolve()
 
 
-def load_benchmark_config(path: str | Path, project_root: Path) -> dict[str, Any]:
+def load_benchmark_config(
+    path: str | Path,
+    project_root: Path,
+    data_override: str | Path | None = None,
+) -> dict[str, Any]:
     source = resolve_path(path, project_root)
     content = load_yaml(source)
     benchmark = content.get("benchmark")
@@ -48,6 +52,8 @@ def load_benchmark_config(path: str | Path, project_root: Path) -> dict[str, Any
     for key in ("data", "model", "seeds", "fixed", "evaluation", "experiments"):
         if key not in benchmark:
             raise ValueError(f"Cấu hình benchmark thiếu khóa '{key}'.")
+    if data_override is not None:
+        benchmark["data"] = str(data_override)
     validate_dataset_yaml(resolve_path(benchmark["data"], project_root))
     names: set[str] = set()
     for experiment in benchmark["experiments"]:

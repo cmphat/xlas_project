@@ -42,6 +42,13 @@ python benchmark_yolo.py --experiments baseline_960 no_mixup_960 smooth_luminanc
 
 Trước khi huấn luyện trên GPU, chạy `python verify_environment.py`. Chạy thử một epoch bằng `python benchmark_yolo.py --device 0 --experiments baseline_960 --seeds 42 --smoke-test`. Chọn cấu hình trên validation và chấm test sau khi đã khóa cấu hình. Chạy `python experiment_report.py` khi có kết quả benchmark. Các lệnh trong mục này cần chạy bằng Python của môi trường vừa cài.
 
+### Pipeline GPU hoàn chỉnh cho phần P
+
+Pipeline mới train sạch từ `yolo11s.pt`, không cần checkpoint `best.pt` hoặc
+`last.pt` từ máy khác. Nó thực hiện ablation tại ảnh 960, xác nhận ba seed, test
+sau khi khóa ứng viên, robustness toàn split và benchmark FPS/P95. Chạy theo đúng
+thứ tự trong [hướng dẫn phần P trên GPU](guides/P_COMPLETE_GPU.md).
+
 ## Tự bấm Train và kiểm chứng kết quả
 
 Mở Streamlit bằng lệnh ở trên, chọn **Huấn luyện & kết quả**, rồi bấm **Bắt đầu TRAIN SVM + đánh giá**. Ứng dụng không tự train khi mở trang. Xem [hướng dẫn chi tiết](guides/TRAIN_MINH.md).

@@ -1,0 +1,84 @@
+# YOLO V2 cho mục tiêu realtime.
+#
+# Nguyen tac benchmark:
+# - Cung YOLO11s, split, imgsz=960, epochs/patience va seed.
+# - Chi val duoc dung de chon thuat toan. Test chi chay sau khi da chot ung vien.
+# - Baseline khong bi ghi de; moi experiment co thu muc checkpoint rieng.
+benchmark:
+  data: dataset/prepared/data.yaml
+  model: yolo11s.pt
+  seeds: [42, 123, 2026]
+  output_dir: outputs/benchmarks/yolo_v2_realtime
+  cache_dir: dataset/benchmark_cache_v2
+
+  fixed:
+    epochs: 150
+    patience: 30
+    batch: -1
+    workers: 2
+    optimizer: auto
+    amp: true
+    deterministic: true
+    cos_lr: true
+    close_mosaic: 15
+    save_period: -1
+    plots: true
+    fliplr: 0.0
+    flipud: 0.0
+    degrees: 5.0
+    translate: 0.08
+    scale: 0.35
+    shear: 2.0
+    perspective: 0.0005
+    hsv_h: 0.015
+    hsv_s: 0.50
+    hsv_v: 0.30
+    mosaic: 1.0
+    mixup: 0.10
+
+  evaluation:
+    split: val
+    conf: 0.001
+    iou: 0.70
+    max_det: 300
+    batch: 1
+    plots: true
+
+  # Khong bat tien xu ly anh toan cuc o V2 dau tien. Anh camera di thang vao
+  # model, tranh chen them latency va tranh sai khac train/deployment.
+  preprocessing: {}
+
+  # Crop chi sinh tu train. Nguong 0.004 tap trung vao bien nho thay vi crop
+  # gan nhu moi doi tuong; lop <= 40 mau van luon duoc uu tien.
+  train_augmentation:
+    object_crops:
+      max_box_area: 0.004
+      rare_class_max_instances: 40
+      max_crops_per_image: 1
+      context_scale: 5.0
+      min_crop_fraction: 0.25
+      max_crop_fraction: 0.60
+      jitter_fraction: 0.06
+      min_visibility: 0.70
+
+  experiments:
+    # Chay lai baseline cung pipeline de delta theo seed la hop le.
+    - name: baseline_960
+      preprocessing: baseline
+      train: {imgsz: 960}
+
+    - name: no_mixup_960
+      preprocessing: baseline
+      train: {imgsz: 960, mixup: 0.0}
+
+    - name: object_crops_960
+      preprocessing: baseline
+      train_augmentation: object_crops
+      train: {imgsz: 960}
+
+    # Chi nen xem day la ung vien cuoi sau khi hai ablation tren da duoc do.
+    - name: object_crops_no_mixup_960
+      preprocessing: baseline
+      train_augmentation: object_crops
+      train: {imgsz: 960, mixup: 0.0}
+      enabled: false
