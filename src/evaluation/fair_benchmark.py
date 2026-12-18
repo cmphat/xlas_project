@@ -220,7 +220,7 @@ def prepare_variant_dataset(
         shutil.copy2(source_label, labels_dir / source_label.name)
 
     output_data = {
-        "path": ".",
+        "path": output_yaml.parent.resolve().as_posix(),
         "train": "splits/train.txt",
         "val": "splits/val.txt",
         "test": "splits/test.txt",
@@ -352,7 +352,7 @@ def prepare_train_augmentation_dataset(
     output_yaml.write_text(
         yaml.safe_dump(
             {
-                "path": ".",
+                "path": output_yaml.parent.resolve().as_posix(),
                 "train": "splits/train.txt",
                 "val": "splits/val.txt",
                 "test": "splits/test.txt",

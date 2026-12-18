@@ -180,12 +180,12 @@ def prepare_conditions(
             height, width = image.shape[:2]
             labels = read_labels(label_path(source_image), width, height)
             write_labels(label_dir / Path(image_name).with_suffix(".txt"), labels, width, height, variant.transform_matrix)
-            split_lines.append(f"../images/{image_name}")
+            split_lines.append(destination_image.resolve().as_posix())
         splits = condition_root / "splits"
         splits.mkdir(exist_ok=True)
         (splits / f"{split}.txt").write_text("\n".join(split_lines) + "\n", encoding="utf-8")
         generated_cfg = {
-            "path": ".",
+            "path": condition_root.resolve().as_posix(),
             "train": f"splits/{split}.txt",
             "val": f"splits/{split}.txt",
             "test": f"splits/{split}.txt",
